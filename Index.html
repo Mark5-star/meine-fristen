@@ -1,0 +1,179 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#183c30">
+<title>Meine Fristen</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#101b18;color:#f4f7f5;font-family:Arial,sans-serif}
+header{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.logo{background:#247b50;padding:13px;border-radius:14px;font-size:25px}
+h1{font-size:25px;margin:0}
+.sub{color:#a9bbb2;font-size:13px;margin-top:5px}
+.card{background:#1c2b26;padding:17px;border-radius:17px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.name{font-size:18px;font-weight:bold}
+.date{font-size:13px;color:#b5c5bd}
+.bar{height:13px;background:#34443d;border-radius:20px;margin:14px 0 9px;overflow:hidden}
+.fill{height:100%;border-radius:20px;transition:width .3s}
+.info{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.days{font-size:19px;font-weight:bold}
+.actions{display:flex;justify-content:flex-end;gap:15px;margin-top:13px}
+.actions button{background:none;color:#b9c9c1;border:0;padding:5px}
+button{cursor:pointer}
+.add{width:100%;padding:15px;border:0;border-radius:13px;background:#247b50;color:white;font-size:16px;font-weight:bold;margin:5px 0 18px}
+.legend{font-size:13px;color:#c2d0c8;line-height:2}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+form{display:none;margin-bottom:15px}
+label{display:block;font-size:13px;color:#bdccc4;margin:12px 0 6px}
+input{width:100%;padding:13px;border:1px solid #53655b;border-radius:9px;background:#101b18;color:white;font-size:16px}
+.formbuttons{display:flex;gap:10px;margin-top:15px}
+.formbuttons button{flex:1;padding:13px;border:0;border-radius:9px}
+.save{background:#247b50;color:white}
+.cancel{background:#34443d;color:white}
+footer{color:#84978d;font-size:11px;text-align:center;margin-top:20px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">📅</div>
+<div>
+<h1>Meine Fristen</h1>
+<div class="sub">Deine persönlichen Countdown-Termine</div>
+</div>
+</header>
+
+<div id="list"></div>
+
+<button class="add" onclick="openForm()">＋ Neue Frist hinzufügen</button>
+
+<form id="form" class="card">
+<h3 id="formTitle">Neue Frist</h3>
+<label for="taskName">Bezeichnung</label>
+<input id="taskName" maxlength="60" placeholder="z. B. Ölwechsel" required>
+<label for="taskDate">Zieldatum</label>
+<input id="taskDate" type="date" required>
+<div class="formbuttons">
+<button class="save" type="submit">Speichern</button>
+<button class="cancel" type="button" onclick="closeForm()">Abbrechen</button>
+</div>
+</form>
+
+<div class="card legend">
+<b>Farblegende</b><br>
+<span class="dot" style="background:#299c65"></span>Mehr als 180 Tage<br>
+<span class="dot" style="background:#e5b638"></span>61 bis 180 Tage<br>
+<span class="dot" style="background:#dc4545"></span>60 Tage oder weniger / überfällig
+</div>
+<footer>Deine Daten werden lokal auf diesem Gerät gespeichert.</footer>
+
+<script>
+const KEY="meine-fristen-v1";
+const defaults=[
+{id:1,name:"TÜV",date:"2028-12-31"},
+{id:2,name:"Checkup",date:"2026-12-31"},
+{id:3,name:"Versicherung",date:"2027-04-30"}
+];
+
+let items;
+try{
+ const saved=localStorage.getItem(KEY);
+ items=saved===null?defaults:JSON.parse(saved);
+ if(!Array.isArray(items)) items=defaults;
+}catch(e){items=defaults;}
+
+let editId=null;
+
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(items));
+ render();
+}
+
+function remaining(date){
+ const target=new Date(date+"T23:59:59");
+ return Math.ceil((target-Date.now())/86400000);
+}
+
+function color(days){
+ if(days<=60)return "#dc4545";
+ if(days<=180)return "#e5b638";
+ return "#299c65";
+}
+
+function render(){
+ const list=document.getElementById("list");
+ list.innerHTML="";
+ if(items.length===0){
+ list.innerHTML='<div class="card">Noch keine Fristen vorhanden. Füge deine erste Frist hinzu!</div>';
+ return;
+ }
+ items.forEach(item=>{
+ const days=remaining(item.date);
+ const col=color(days);
+ const percent=Math.max(0,Math.min(100,days/730*100));
+ const d=new Date(item.date+"T12:00:00").toLocaleDateString("de-DE");
+ const status=days<0?"Überfällig":days===0?"Heute fällig":days<=60?"Dringend":days<=180?"Bald fällig":"Im grünen Bereich";
+ const countdown=days<0?Math.abs(days)+" Tage überfällig":days===0?"Heute":days+" Tage";
+ const card=document.createElement("div");
+ card.className="card";
+ card.innerHTML=`
+ <div class="top">
+ <span class="name"></span>
+ <span class="date">${d}</span>
+ </div>
+ <div class="bar"><div class="fill" style="width:${percent}%;background:${col}"></div></div>
+ <div class="info">
+ <span style="color:${col}">${status}</span>
+ <span class="days" style="color:${col}">${countdown}</span>
+ </div>
+ <div class="actions">
+ <button class="edit">✏️ Bearbeiten</button>
+ <button class="delete">🗑 Löschen</button>
+ </div>`;
+ card.querySelector(".name").textContent=item.name;
+ card.querySelector(".edit").onclick=()=>openForm(item.id);
+ card.querySelector(".delete").onclick=()=>{
+ if(confirm("Diese Frist wirklich löschen?")){
+ items=items.filter(x=>x.id!==item.id);save();
+ }
+ };
+ list.appendChild(card);
+ });
+}
+
+function openForm(id=null){
+ editId=id;
+ const item=items.find(x=>x.id===id);
+ document.getElementById("formTitle").textContent=item?"Frist bearbeiten":"Neue Frist";
+ document.getElementById("taskName").value=item?.name||"";
+ document.getElementById("taskDate").value=item?.date||"";
+ document.getElementById("form").style.display="block";
+ document.getElementById("taskName").focus();
+}
+
+function closeForm(){
+ document.getElementById("form").style.display="none";
+ editId=null;
+}
+
+document.getElementById("form").addEventListener("submit",e=>{
+ e.preventDefault();
+ const name=document.getElementById("taskName").value.trim();
+ const date=document.getElementById("taskDate").value;
+ if(!name||!date)return;
+ if(editId!==null){
+ const item=items.find(x=>x.id===editId);
+ item.name=name;item.date=date;
+ }else{
+ items.push({id:Date.now(),name,date});
+ }
+ save();closeForm();
+});
+
+render();
+</script>
+</body>
+</html>
